@@ -1,56 +1,128 @@
-# Welcome to your Expo app 👋
+# Brushing
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicación móvil creada con Expo y React Native.
 
-## Get started
+## Requisitos
 
-1. Install dependencies
+- Node.js y npm.
+- Para generar un APK con Expo Build, una cuenta de [Expo](https://expo.dev/signup).
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Instalar y ejecutar en desarrollo
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Escanea el código QR con Expo Go para abrir la aplicación en un dispositivo. También puedes iniciar la aplicación directamente en un emulador Android con:
 
-### Other setup steps
+```bash
+npm run android
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Generar y descargar un APK
 
-## Learn more
+Expo Build genera el APK en la nube. El APK se puede instalar directamente en un dispositivo Android; no hay un APK precompilado incluido en este repositorio.
 
-To learn more about developing your project with Expo, look at the following resources:
+1. Inicia sesión en Expo:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+   ```bash
+   npx eas-cli@latest login
+   ```
 
-## Join the community
+2. Configura el proyecto para EAS Build:
 
-Join our community of developers creating universal apps.
+   ```bash
+   npx eas-cli@latest build:configure
+   ```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+   Abre el `eas.json` que se genere y asegúrate de que incluya estos perfiles. Si no se genera el archivo, créalo en la raíz del proyecto:
+
+   ```json
+   {
+     "build": {
+       "preview": {
+         "distribution": "internal",
+         "android": {
+           "buildType": "apk"
+         }
+       },
+       "production": {
+         "android": {
+           "buildType": "app-bundle"
+         }
+       }
+     }
+   }
+   ```
+
+3. Genera el APK:
+
+   ```bash
+   npx eas-cli@latest build --platform android --profile preview
+   ```
+
+4. Cuando termine la compilación, abre el enlace de la compilación que muestra la terminal o entra en [expo.dev](https://expo.dev), abre el proyecto y descarga el APK desde los detalles de la compilación. También puedes consultar las compilaciones recientes con:
+
+   ```bash
+   npx eas-cli@latest build:list --platform android --limit 1
+   ```
+
+5. Descarga el APK en el ordenador desde el enlace de Expo.
+
+## Compilar el APK localmente (sin la cola de Expo)
+
+También puedes compilar el APK en tu ordenador. Necesitas Java y el Android SDK configurados. Si no tienes la carpeta `android/` (no se incluye en el repositorio), genérala primero:
+
+```bash
+npx expo prebuild --platform android
+```
+
+Compila la variante release con Gradle:
+
+```bash
+cd android
+./gradlew assembleRelease
+cd ..
+```
+
+El APK se genera en `android/app/build/outputs/apk/release/app-release.apk`. En este proyecto la variante release usa la clave de depuración, así que sirve para pruebas e instalación directa, pero no para publicar en Google Play.
+
+### Pasar el APK al teléfono por cable USB
+
+Puedes transferir tanto el APK descargado desde Expo como el compilado localmente.
+
+#### Copiarlo desde el explorador de archivos
+
+1. Conecta el teléfono desbloqueado al ordenador con un cable USB.
+2. En la notificación USB del teléfono, selecciona **Transferencia de archivos**.
+3. Desde el explorador de archivos del ordenador, copia el APK a la carpeta `Download` del teléfono.
+4. Desconecta el teléfono, abre la aplicación **Archivos** o **Files**, busca el APK en `Download` y tócalo para instalarlo.
+5. Si Android lo solicita, permite la instalación de aplicaciones desde esa aplicación de archivos.
+
+#### Instalarlo con ADB
+
+Instala Android Platform Tools, activa **Depuración USB** en el teléfono y acepta el aviso de autorización al conectarlo. Desde la raíz del proyecto:
+
+```bash
+adb devices
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+Si vas a instalar un APK descargado de Expo, sustituye la ruta por la ubicación de ese archivo. Si Android informa que la firma no coincide con una versión instalada, desinstala la versión anterior antes de instalar esta; al hacerlo se borran sus datos.
+
+## Publicar en Google Play
+
+Para subir la aplicación a Google Play, genera un Android App Bundle (AAB), que es el formato de publicación habitual:
+
+```bash
+npx eas-cli@latest build --platform android --profile production
+```
+
+Descarga el `.aab` desde los detalles de la compilación y súbelo a Google Play Console. Necesitas una cuenta de desarrollador de Google Play para publicar la aplicación.
+
+## Más información
+
+- [Documentación de Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/)
+- [Crear compilaciones con Expo](https://docs.expo.dev/build/setup/)
+- [Generar APKs con Expo](https://docs.expo.dev/build-reference/apk/)

@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, Vibration, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppText from "../components/AppText";
 
-const STARTING_SECONDS = 122;
+const STARTING_SECONDS = 120;
 
 const LIGHT_THEME = {
   background: "#c6e5e9",
@@ -51,12 +51,14 @@ function shouldVibrate(secondsLeft: number) {
       secondsLeft <= 100 &&
       (secondsLeft - 100) % 8 === 0) ||
     (secondsLeft >= 48 && secondsLeft <= 60 && secondsLeft % 4 === 0) ||
-    (secondsLeft < 48 && secondsLeft > 0 && secondsLeft % 8 === 0)
+    (secondsLeft < 48 && secondsLeft > 0 && secondsLeft % 8 === 0) ||
+    secondsLeft === 0 ||
+    secondsLeft === 60
   );
 }
 
 export default function HomeScreen() {
-  const [isNightMode] = useState(isNightTime);
+  const [isNightMode, setIsNightMode] = useState(isNightTime);
   const [secondsLeft, setSecondsLeft] = useState(STARTING_SECONDS);
   const [isStopped, setIsStopped] = useState(true);
   const [isAutoPaused, setIsAutoPaused] = useState(false);
@@ -102,7 +104,7 @@ export default function HomeScreen() {
   }, [isStopped, secondsLeft]);
 
   useEffect(() => {
-    if (isStopped || isAutoPaused || secondsLeft === 0) {
+    if (isStopped || isAutoPaused) {
       return;
     }
 
@@ -143,6 +145,27 @@ export default function HomeScreen() {
           <AppText style={[styles.title, { color: theme.accent }]}>
             BRUSHING TIMER
           </AppText>
+          <Pressable
+            accessibilityLabel="Tema"
+            accessibilityRole="button"
+            onPress={(event) => {
+              event.stopPropagation();
+              setIsNightMode((currentMode) => !currentMode);
+            }}
+            style={({ pressed }) => [
+              styles.themeButton,
+              {
+                borderColor: theme.accent,
+              },
+              pressed && {
+                backgroundColor: theme.pressedBackground,
+              },
+            ]}
+          >
+            <AppText style={[styles.resetButtonText, { color: theme.accent }]}>
+              Tema
+            </AppText>
+          </Pressable>
         </View>
         <View style={styles.timerArea}>
           <AppText style={[styles.timer, { color: theme.timer }]}>
@@ -202,7 +225,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   header: {
-    gap: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
   eyebrow: {
     fontSize: 12,
@@ -210,8 +236,9 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
   },
   title: {
-    fontSize: 28,
-    lineHeight: 34,
+    flexShrink: 1,
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: "600",
     alignItems: "center",
   },
@@ -258,6 +285,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 18,
     paddingVertical: 10,
+  },
+  themeButton: {
+    minWidth: 52,
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
   },
   resetButtonText: {
     fontSize: 14,
