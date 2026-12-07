@@ -123,7 +123,7 @@ export default function HomeScreen() {
       ? "Pausado"
       : isAutoPaused
         ? "Pausa en 01:00"
-        : "Lesgoo";
+        : "Continua";
 
   return (
     <Pressable
