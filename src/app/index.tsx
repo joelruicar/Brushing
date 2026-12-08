@@ -1,10 +1,20 @@
 import * as Haptics from "expo-haptics";
-import { useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, Vibration, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  AppState,
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Vibration,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppText from "../components/AppText";
+import * as BackgroundTimer from "../../modules/brushing-timer/src";
 
-const STARTING_SECONDS = 120;
+const STARTING_SECONDS = 123;
 
 const LIGHT_THEME = {
   background: "#c6e5e9",
@@ -30,11 +40,6 @@ function isNightTime() {
 }
 
 async function triggerStrongVibration() {
-  if (Platform.OS === "android") {
-    Vibration.vibrate(500);
-    return;
-  }
-
   await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
 }
 
@@ -50,11 +55,20 @@ function shouldVibrate(secondsLeft: number) {
     (secondsLeft >= 68 &&
       secondsLeft <= 100 &&
       (secondsLeft - 100) % 8 === 0) ||
-    (secondsLeft >= 48 && secondsLeft <= 60 && secondsLeft % 4 === 0) ||
+    (secondsLeft >= 48 && secondsLeft < 60 && secondsLeft % 4 === 0) ||
     (secondsLeft < 48 && secondsLeft > 0 && secondsLeft % 8 === 0) ||
-    secondsLeft === 0 ||
-    secondsLeft === 60
+    secondsLeft === 0
   );
+}
+
+function vibrateWithWarning() {
+  if (Platform.OS === "android") {
+    return;
+  }
+
+  void triggerStrongVibration().catch((error) => {
+    console.warn("No se pudo activar la vibracion", error);
+  });
 }
 
 export default function HomeScreen() {
@@ -62,6 +76,12 @@ export default function HomeScreen() {
   const [secondsLeft, setSecondsLeft] = useState(STARTING_SECONDS);
   const [isStopped, setIsStopped] = useState(true);
   const [isAutoPaused, setIsAutoPaused] = useState(false);
+  const [autoPauseRemainingMs, setAutoPauseRemainingMs] = useState(3000);
+  const serviceStarted = useRef(false);
+  const secondsLeftRef = useRef(secondsLeft);
+  const isAutoPausedRef = useRef(isAutoPaused);
+  secondsLeftRef.current = secondsLeft;
+  isAutoPausedRef.current = isAutoPaused;
   const isFinished = secondsLeft === 0;
   const theme = isNightMode ? DARK_THEME : LIGHT_THEME;
 
@@ -70,6 +90,7 @@ export default function HomeScreen() {
     setSecondsLeft(STARTING_SECONDS);
     setIsStopped(true);
     setIsAutoPaused(false);
+    setAutoPauseRemainingMs(3000);
   };
 
   useEffect(() => {
@@ -86,17 +107,98 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (isStopped || isAutoPaused) {
-      Vibration.cancel();
+      if (Platform.OS !== "android") {
+        Vibration.cancel();
+      }
     }
   }, [isAutoPaused, isStopped]);
 
   useEffect(() => {
-    if (secondsLeft !== 60 || isStopped) {
+    if (Platform.OS !== "android") {
+      return;
+    }
+
+    if (isFinished) {
+      return;
+    }
+
+    if (isStopped) {
+      if (!serviceStarted.current) {
+        return;
+      }
+
+      serviceStarted.current = false;
+      void BackgroundTimer.stop(secondsLeftRef.current).catch((error) => {
+        console.warn("No se pudo detener el servicio del temporizador", error);
+        Alert.alert(
+          "Error del temporizador",
+          "No se pudo detener el servicio en segundo plano.",
+        );
+      });
+      return;
+    }
+
+    serviceStarted.current = true;
+    void BackgroundTimer.start(secondsLeftRef.current).catch((error) => {
+      console.warn("No se pudo iniciar el servicio del temporizador", error);
+      Alert.alert(
+        "Error del temporizador",
+        "No se pudo mantener el temporizador activo en segundo plano.",
+      );
+      setIsStopped(true);
+    });
+  }, [isFinished, isStopped]);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") {
+      return;
+    }
+
+    const syncBackgroundTimer = () => {
+      void BackgroundTimer.getState()
+        .then((backgroundState) => {
+          if (!backgroundState) {
+            return;
+          }
+
+          setSecondsLeft(backgroundState.secondsLeft);
+          setIsStopped(!backgroundState.isRunning);
+          setIsAutoPaused(backgroundState.isAutoPaused);
+          setAutoPauseRemainingMs(backgroundState.autoPauseRemainingMs);
+        })
+        .catch((error) => {
+          console.warn("No se pudo sincronizar el temporizador", error);
+          Alert.alert(
+            "Error del temporizador",
+            "No se pudo sincronizar el tiempo restante.",
+          );
+        });
+    };
+
+    syncBackgroundTimer();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        syncBackgroundTimer();
+      }
+    });
+
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (secondsLeft !== 60 || isStopped || isAutoPausedRef.current) {
       return;
     }
 
     setIsAutoPaused(true);
+    setAutoPauseRemainingMs(3000);
+    vibrateWithWarning();
+    if (Platform.OS === "android") {
+      return;
+    }
+
     const pauseTimer = setTimeout(() => {
+      vibrateWithWarning();
       setIsAutoPaused(false);
     }, 3000);
 
@@ -104,7 +206,40 @@ export default function HomeScreen() {
   }, [isStopped, secondsLeft]);
 
   useEffect(() => {
-    if (isStopped || isAutoPaused) {
+    if (Platform.OS !== "android" || !isAutoPaused) {
+      return;
+    }
+
+    const pauseTimer = setTimeout(() => {
+      void BackgroundTimer.getState()
+        .then((backgroundState) => {
+          if (!backgroundState) {
+            return;
+          }
+
+          setSecondsLeft(backgroundState.secondsLeft);
+          setIsStopped(!backgroundState.isRunning);
+          setIsAutoPaused(backgroundState.isAutoPaused);
+          setAutoPauseRemainingMs(
+            backgroundState.isAutoPaused
+              ? Math.max(backgroundState.autoPauseRemainingMs, 250)
+              : 0,
+          );
+        })
+        .catch((error) => {
+          console.warn("No se pudo sincronizar la pausa", error);
+          Alert.alert(
+            "Error del temporizador",
+            "No se pudo sincronizar la pausa automática.",
+          );
+        });
+    }, autoPauseRemainingMs);
+
+    return () => clearTimeout(pauseTimer);
+  }, [autoPauseRemainingMs, isAutoPaused]);
+
+  useEffect(() => {
+    if (Platform.OS === "android" || isStopped || isAutoPaused) {
       return;
     }
 
@@ -112,9 +247,7 @@ export default function HomeScreen() {
       return;
     }
 
-    void triggerStrongVibration().catch((error) => {
-      console.warn("No se pudo activar la vibracion", error);
-    });
+    vibrateWithWarning();
   }, [isAutoPaused, isStopped, secondsLeft]);
 
   const status = isFinished
@@ -125,6 +258,41 @@ export default function HomeScreen() {
         ? "Pausa en 01:00"
         : "Continua";
 
+  const toggleTimer = async () => {
+    if (
+      isStopped &&
+      Platform.OS === "android" &&
+      Number(Platform.Version) >= 33
+    ) {
+      try {
+        const permission = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+          {
+            title: "Notificacion del temporizador",
+            message:
+              "Se necesita una notificacion persistente para mostrar la cuenta atras al salir de la app.",
+            buttonPositive: "Permitir",
+          },
+        );
+
+        if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+          Alert.alert(
+            "Notificaciones desactivadas",
+            "El temporizador seguira funcionando, pero Android podria ocultar su notificacion persistente.",
+          );
+        }
+      } catch (error) {
+        console.warn("No se pudo solicitar permiso para notificaciones", error);
+        Alert.alert(
+          "Notificaciones",
+          "No se pudo solicitar el permiso. El temporizador se iniciara igualmente.",
+        );
+      }
+    }
+
+    setIsStopped((currentValue) => !currentValue);
+  };
+
   return (
     <Pressable
       accessibilityLabel={
@@ -133,7 +301,7 @@ export default function HomeScreen() {
       accessibilityRole="button"
       accessibilityState={{ disabled: isFinished || isAutoPaused }}
       disabled={isFinished || isAutoPaused}
-      onPress={() => setIsStopped((currentValue) => !currentValue)}
+      onPress={() => void toggleTimer()}
       style={({ pressed }) => [
         styles.container,
         { backgroundColor: theme.background },

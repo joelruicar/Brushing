@@ -11,14 +11,16 @@ Aplicación móvil creada con Expo y React Native.
 
 ```bash
 npm install
-npx expo start
+npx expo run:android
 ```
 
-Escanea el código QR con Expo Go para abrir la aplicación en un dispositivo. También puedes iniciar la aplicación directamente en un emulador Android con:
+El temporizador en segundo plano usa un servicio nativo de Android, por lo que no funciona en Expo Go. `expo run:android` genera la carpeta nativa si hace falta, compila e instala la app en un dispositivo o emulador conectado. Para iniciar Metro por separado en ejecuciones posteriores:
 
 ```bash
-npm run android
+npx expo start --dev-client
 ```
+
+Al iniciar el temporizador, permite las notificaciones para ver su cuenta atrás persistente. Android detendrá el servicio si se fuerza la detención de la app desde los ajustes del sistema.
 
 ## Generar y descargar un APK
 
