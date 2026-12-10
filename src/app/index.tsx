@@ -18,7 +18,6 @@ const STARTING_SECONDS = 123;
 
 const LIGHT_THEME = {
   background: "#c6e5e9",
-  primaryText: "#202A25",
   timer: "#246c00",
   secondaryText: "#3a6f44",
   accent: "#246c00",
@@ -27,7 +26,6 @@ const LIGHT_THEME = {
 
 const DARK_THEME = {
   background: "#0e0e0e",
-  primaryText: "#ffffff",
   timer: "#60d95c",
   secondaryText: "#A8AEA9",
   accent: "#60d95c",
@@ -79,9 +77,7 @@ export default function HomeScreen() {
   const [autoPauseRemainingMs, setAutoPauseRemainingMs] = useState(3000);
   const serviceStarted = useRef(false);
   const secondsLeftRef = useRef(secondsLeft);
-  const isAutoPausedRef = useRef(isAutoPaused);
   secondsLeftRef.current = secondsLeft;
-  isAutoPausedRef.current = isAutoPaused;
   const isFinished = secondsLeft === 0;
   const theme = isNightMode ? DARK_THEME : LIGHT_THEME;
 
@@ -186,7 +182,7 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => {
-    if (secondsLeft !== 60 || isStopped || isAutoPausedRef.current) {
+    if (secondsLeft !== 60 || isStopped || isAutoPaused) {
       return;
     }
 
@@ -203,7 +199,7 @@ export default function HomeScreen() {
     }, 3000);
 
     return () => clearTimeout(pauseTimer);
-  }, [isStopped, secondsLeft]);
+  }, [isAutoPaused, isStopped, secondsLeft]);
 
   useEffect(() => {
     if (Platform.OS !== "android" || !isAutoPaused) {
@@ -398,11 +394,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 2,
-  },
   title: {
     flexShrink: 1,
     fontSize: 24,
@@ -440,11 +431,6 @@ const styles = StyleSheet.create({
   instruction: {
     fontSize: 14,
     textAlign: "center",
-  },
-  duration: {
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.5,
   },
   resetButton: {
     minWidth: 112,
