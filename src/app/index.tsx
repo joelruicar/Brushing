@@ -15,6 +15,7 @@ import AppText from "../components/AppText";
 import * as BackgroundTimer from "../../modules/brushing-timer/src";
 
 const STARTING_SECONDS = 123;
+const FINISH_RESET_DELAY_MS = 750;
 
 const LIGHT_THEME = {
   background: "#c6e5e9",
@@ -108,6 +109,15 @@ export default function HomeScreen() {
       }
     }
   }, [isAutoPaused, isStopped]);
+
+  useEffect(() => {
+    if (!isFinished) {
+      return;
+    }
+
+    const resetTimeout = setTimeout(resetTimer, FINISH_RESET_DELAY_MS);
+    return () => clearTimeout(resetTimeout);
+  }, [isFinished]);
 
   useEffect(() => {
     if (Platform.OS !== "android") {
